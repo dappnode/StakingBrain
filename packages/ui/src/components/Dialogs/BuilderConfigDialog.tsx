@@ -301,11 +301,7 @@ export default function BuilderConfigDialog({
                           inheritedValue={clientDefaults.boost && formatBoostValue(clientDefaults.boost)}
                           error={errors.boost}
                           presets
-                          description={
-                            clientDefaults.boost
-                              ? `Your validator client decides. It reports using ${formatBoostValue(clientDefaults.boost)} for ${bulk ? "the selected validators" : "this validator"} right now.`
-                              : "Your validator client decides how to weigh builder bids against local building."
-                          }
+                          description="Your validator client decides."
                         />
                       </Stack>
                     </Paper>

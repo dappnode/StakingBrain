@@ -24,32 +24,25 @@ import {
 import AddIcon from "@mui/icons-material/Add";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { BuilderFormErrors, BuilderInput, OverrideInput, splitBuilderPublicKeys } from "../../utils/builderConfigForm";
-import { formatBidAmount, formatBidBoost, formatBoostValue, MAX_BUILDER_BOOST } from "../../utils/builderConfigDisplay";
+import { formatBidAmount, formatBoostValue, MAX_BUILDER_BOOST } from "../../utils/builderConfigDisplay";
 
 const boostPresets = [
-  {
-    key: "local",
-    label: "Prefer local",
-    value: "0",
-    hint: "Build locally whenever possible. Builder bids get no weight."
-  },
-  {
-    key: "payment",
-    label: "Highest payment",
-    value: "100",
-    hint: "Bids and local blocks are compared at equal weight, so the higher payment wins."
-  },
+  { key: "local", label: "Prefer local", value: "0", hint: "Always propose your own block when your node has one." },
+  { key: "payment", label: "Highest payment", value: "100", hint: "No preference either way." },
   {
     key: "builders",
     label: "Prefer builders",
     value: MAX_BUILDER_BOOST,
-    hint: "MAX is the protocol’s maximum boost. Builder bids are preferred unless errors or health checks make them unviable."
+    hint: "Always propose a builder’s block unless none is available or healthy."
   }
 ] as const;
 
-const customBoostHint =
-  "Below 100% favors local building, above 100% favors builder bids. This changes selection weight, not the payment you receive.";
+const boostExplanation =
+  "How strongly to favor builders’ blocks over the block your node builds itself. 100% picks whichever pays more. Lower values favor your own block (more independent, may earn less). Higher values favor builders. You’re always paid the real amount.";
+
+const customBoostHint = "Enter a whole percentage.";
 
 /** One always-selected choice for a bid boost: inherit, a named preset, or a custom percentage. */
 function BoostOverrideField({
@@ -94,9 +87,16 @@ function BoostOverrideField({
   ];
   return (
     <Box>
-      <Typography component="span" fontWeight={600} id={`${label}-boost-label`}>
-        {label}
-      </Typography>
+      <Stack direction="row" alignItems="center" spacing={0.5}>
+        <Typography component="span" fontWeight={600}>
+          {label}
+        </Typography>
+        <Tooltip title={boostExplanation} placement="right" enterTouchDelay={0} leaveTouchDelay={8000} arrow>
+          <IconButton size="small" aria-label={`About ${label.toLowerCase()}`}>
+            <InfoOutlinedIcon fontSize="inherit" />
+          </IconButton>
+        </Tooltip>
+      </Stack>
       <ToggleButtonGroup
         exclusive
         fullWidth
@@ -366,7 +366,7 @@ export function BuilderCard({
               }
               unit="Gwei"
               error={errors[`${prefix}.minBid`]}
-              description={`Global: ${globalMinBid.enabled ? formatBidAmount(globalMinBid.value) : "client default"}.`}
+              description="The minimum payment to accept from this builder."
             />
             <NumberOverrideField
               label="Bid boost"
@@ -380,7 +380,7 @@ export function BuilderCard({
               fallback="100"
               error={errors[`${prefix}.boost`]}
               presets
-              description={`Global: ${globalBoost.enabled ? formatBidBoost(globalBoost.value) : "client default"}.`}
+              description="Follows the global bid boost."
             />
             <Box>
               <FormControl fullWidth size="small">
