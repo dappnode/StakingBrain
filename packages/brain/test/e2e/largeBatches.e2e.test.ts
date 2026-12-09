@@ -377,15 +377,15 @@ describe("E2E: large validator batches through the UI socket", function () {
     expect(events).to.equal(before);
   });
 
-  it("keeps builder configuration switched off end to end", async () => {
+  it("keeps builder configuration off end to end unless the Brain enabled it at startup", async () => {
     const pubkeys = [pubkeyAt(0)];
     await importAll(importRequest(pubkeys), pubkeys);
     const error = await client.call("getBuilderRelayPresets", undefined).catch((e: Error) => e);
-    expect(error).to.be.instanceOf(Error).and.have.property("message").that.includes("disabled");
+    expect(error).to.be.instanceOf(Error).and.have.property("message").that.includes("not available");
     const update = await client
       .call("updateValidators", [{ pubkey: pubkeys[0], builderConfig: null }])
       .catch((e: Error) => e);
-    expect(update).to.be.instanceOf(Error).and.have.property("message").that.includes("disabled");
+    expect(update).to.be.instanceOf(Error).and.have.property("message").that.includes("not available");
     await reloadValidators(signerApi, signerUrl, validatorApi, brainDb);
     expect(validator.paths.filter((p) => p.includes("builder_config"))).to.deep.equal([]);
     const [row] = await client.call("getValidators", undefined);

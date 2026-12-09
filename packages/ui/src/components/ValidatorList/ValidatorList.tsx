@@ -5,7 +5,11 @@ import EditFeesDialog from "../Dialogs/EditFeesDialog";
 import BuilderConfigDialog from "../Dialogs/BuilderConfigDialog";
 import { Alert, Box, Button, CircularProgress, LinearProgress, Typography } from "@mui/material";
 import type { GridRowId } from "@mui/x-data-grid";
-import { featureFlags, StakerConfig as StakerConfigType, VALIDATORS_CHANGED_EVENT } from "@stakingbrain/common";
+import {
+  isBuilderConfigNetwork,
+  StakerConfig as StakerConfigType,
+  VALIDATORS_CHANGED_EVENT
+} from "@stakingbrain/common";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BeaconchaUrlBuildingStatus } from "../../types";
 import { rpcClient } from "../../socket";
@@ -270,7 +274,7 @@ export default function ValidatorList({
                 />
               )}
 
-              {featureFlags.builderConfig && builderConfigOpen && (
+              {isBuilderConfigNetwork(network) && builderConfigOpen && (
                 <BuilderConfigDialog network={network} validators={selectedValidators} setOpen={setBuilderConfigOpen} />
               )}
 

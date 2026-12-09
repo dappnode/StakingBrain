@@ -7,7 +7,7 @@ import {
   TESTNET_ORACLE_URL,
   nonEditableFeeRecipientTags,
   NonEditableFeeRecipientTag,
-  featureFlags
+  isBuilderConfigNetwork
 } from "@stakingbrain/common";
 import SmoothStatus from "./SmoothStatus";
 import { GridColDef } from "@mui/x-data-grid";
@@ -291,7 +291,7 @@ export default function KeystoresDataGrid({
 
   if (userMode === "advanced")
     columns.push(
-      ...(featureFlags.builderConfig ? [builderConfigColumn] : []),
+      ...(isBuilderConfigNetwork(network) ? [builderConfigColumn] : []),
       {
         field: "explorerUrl",
         headerName: "URL",
@@ -506,7 +506,7 @@ export default function KeystoresDataGrid({
             </Button>
           </Tooltip>
 
-          {featureFlags.builderConfig && (
+          {isBuilderConfigNetwork(network) && (
             <Button
               size="small"
               startIcon={<TuneIcon />}

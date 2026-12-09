@@ -10,7 +10,8 @@ import {
   ConsensusClient,
   ExecutionClient,
   featureFlags,
-  FeatureDisabledError
+  FeatureDisabledError,
+  isBuilderConfigNetwork
 } from "@stakingbrain/common";
 import { ValidatorApi, Web3SignerApi, BeaconchainApi } from "../../../../src/modules/apiClients/index.js";
 import { AllowedMethods } from "../../../../src/modules/apiClients/types.js";
@@ -97,7 +98,7 @@ describe("Builder configuration management", () => {
     api.remoteKeys = [...keys];
     cron = sinon.createStubInstance(CronJob);
     sinon.stub(logger, "error");
-    // The feature is switched off in this version; this suite covers it for when it returns.
+    // The Brain enables the feature at startup on networks with Gloas scheduled.
     featureFlags.builderConfig = true;
   });
   afterEach(() => {
@@ -573,6 +574,15 @@ describe("Builder configuration management", () => {
       expect(validator.getBuilderConfig.called).to.equal(false);
     });
   }
+});
+
+describe("Builder configuration availability", () => {
+  it("is offered only on networks with Gloas scheduled", () => {
+    expect(isBuilderConfigNetwork(Network.Hoodi)).to.equal(true);
+    for (const network of [Network.Mainnet, Network.Gnosis, Network.Lukso])
+      expect(isBuilderConfigNetwork(network)).to.equal(false);
+    expect(isBuilderConfigNetwork("unknown")).to.equal(false);
+  });
 });
 
 describe("Builder configuration while disabled", () => {
