@@ -126,8 +126,7 @@ all entries at that endpoint, including any authorization variants. Custom
 endpoints are called out above the advanced section. Validation errors expand
 the editor. Custom endpoints remain editable if the preset lookup fails.
 
-Bulk editing starts with client defaults and explicitly replaces all selected validators'
-overrides. Default switches omit numeric fields. Brain is the management point
+Bulk editing explicitly replaces all selected validators' overrides. When every selected validator has the same saved settings, the editor opens with those settings, so the relay list shows the current state; the order of builders and of builder public keys does not make two configurations different. When saved settings differ, nothing is preselected and a warning says how many variants there are, because showing one validator's choices would misrepresent the others. A selection with no saved choices opens empty with a note. Default switches omit numeric fields. Bid boost is one always-selected choice: client default (or the global value, per builder), prefer local (0), highest payment (100), prefer builders (MAX) or a custom percentage. Where the validator client reports it, the editor shows what "client default" currently is. That value is only known for a field with no saved override and an applied state, and only when all selected validators report the same value; otherwise no value is shown. Brain is the management point
 for direct builders: select presets, add custom endpoints, or leave the list empty.
 Every normal UI save sends an explicit `builders` list, so client-level builder
 lists cannot silently become effective. Older omitted lists remain unchanged

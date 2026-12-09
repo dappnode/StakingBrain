@@ -8,11 +8,14 @@ import {
   createBuilderInput,
   matchesRelayPreset,
   toggleRelayPreset,
+  sharedBuilderConfig,
   splitBuilderPublicKeys
 } from "../src/utils/builderConfigForm.js";
 
 const url = "https://builder.example.com";
 const maximum = "18446744073709551615";
+
+import { formatBoostValue, reportedClientDefault } from "../src/utils/builderConfigDisplay.js";
 
 describe("Builder settings form", () => {
   const preset = { id: "aestus", name: "Aestus", url: "https://hoodi.aestus.live" };
@@ -193,5 +196,68 @@ describe("Builder settings form", () => {
     );
     expect(builderFormErrors(form).builders).to.include("64");
     expect(() => builderFormToConfig(form)).to.throw("64");
+  });
+
+  it("seeds a bulk edit from settings every selected validator shares, whatever the builder order", () => {
+    const aestus = { url: "https://hoodi.aestus.live" };
+    const titan = { url: "https://hoodi.titanrelay.xyz", builder_pubkeys: ["0xb", "0xa"], min_bid: "5" };
+    const first: BuilderConfig = { min_bid: "1", builders: [aestus, titan] };
+    const reordered: BuilderConfig = {
+      builders: [{ min_bid: "5", builder_pubkeys: ["0xa", "0xb"], url: titan.url }, aestus],
+      min_bid: "1"
+    };
+    const result = sharedBuilderConfig([first, reordered, first]);
+    expect(result).to.deep.equal({ shared: true, config: first, configured: true });
+    const form = builderConfigToForm(result.shared ? result.config : undefined);
+    expect(form.builders.map(({ url }) => url)).to.deep.equal([aestus.url, titan.url]);
+    expect(matchesRelayPreset(form.builders[0], preset)).to.equal(true);
+  });
+
+  it("reports differing settings instead of presenting one validator's choices as everyone's", () => {
+    const aestus: BuilderConfig = { builders: [{ url: "https://hoodi.aestus.live" }] };
+    const cases: (BuilderConfig | null | undefined)[][] = [
+      [aestus, { builders: [{ url: "https://hoodi.titanrelay.xyz" }] }],
+      [aestus, { builders: [{ url: "https://hoodi.aestus.live", min_bid: "1" }] }],
+      [aestus, { ...aestus, builder_boost_factor: "100" }],
+      [aestus, undefined],
+      [aestus, null],
+      [undefined, null],
+      [{}, { builders: [] }]
+    ];
+    for (const configs of cases) expect(sharedBuilderConfig(configs)).to.deep.equal({ shared: false, variants: 2 });
+    expect(sharedBuilderConfig([aestus, undefined, null, aestus])).to.deep.equal({ shared: false, variants: 3 });
+  });
+
+  it("treats a selection with no saved choices as shared but not configured", () => {
+    for (const config of [undefined, null, {}, { builders: [] }] as (BuilderConfig | null | undefined)[])
+      expect(sharedBuilderConfig([config, config])).to.deep.equal({ shared: true, config, configured: false });
+    expect(sharedBuilderConfig([{ min_bid: "0" }, { min_bid: "0" }])).to.include({ shared: true, configured: true });
+  });
+
+  it("reads a client default only from validators that have no override and an applied state", () => {
+    const resolved = { min_bid: "0", builder_boost_factor: "100" };
+    const plain = { builderConfig: undefined, resolved };
+    expect(reportedClientDefault([plain, { builderConfig: null, resolved }], "builder_boost_factor")).to.equal("100");
+    expect(reportedClientDefault([{ builderConfig: { builders: [] }, resolved }], "min_bid")).to.equal("0");
+    // An override hides the default for that field only.
+    const overridden = {
+      builderConfig: { builder_boost_factor: "50" },
+      resolved: { ...resolved, builder_boost_factor: "50" }
+    };
+    expect(reportedClientDefault([overridden], "builder_boost_factor")).to.equal(undefined);
+    expect(reportedClientDefault([overridden], "min_bid")).to.equal("0");
+    expect(reportedClientDefault([plain, overridden], "builder_boost_factor")).to.equal(undefined);
+    // Differing, missing, pending or malformed reports give no single default.
+    expect(reportedClientDefault([plain, { resolved: { ...resolved, min_bid: "5" } }], "min_bid")).to.equal(undefined);
+    expect(reportedClientDefault([plain, {}], "min_bid")).to.equal(undefined);
+    expect(reportedClientDefault([{ ...plain, application: { status: "pending" } }], "min_bid")).to.equal(undefined);
+    expect(reportedClientDefault([{ ...plain, application: { status: "applied" } }], "min_bid")).to.equal("0");
+    expect(reportedClientDefault([{ resolved: { min_bid: "abc" } }], "min_bid")).to.equal(undefined);
+    expect(reportedClientDefault([], "min_bid")).to.equal(undefined);
+    expect([formatBoostValue("0"), formatBoostValue("1500"), formatBoostValue("18446744073709551615")]).to.deep.equal([
+      "0%",
+      (1500).toLocaleString() + "%",
+      "MAX"
+    ]);
   });
 });
