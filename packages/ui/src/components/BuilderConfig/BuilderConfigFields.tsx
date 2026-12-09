@@ -16,6 +16,8 @@ import {
   Stack,
   Switch,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Tooltip,
   Typography
 } from "@mui/material";
@@ -23,13 +25,129 @@ import AddIcon from "@mui/icons-material/Add";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { BuilderFormErrors, BuilderInput, OverrideInput, splitBuilderPublicKeys } from "../../utils/builderConfigForm";
-import { formatBidAmount, formatBidBoost, MAX_BUILDER_BOOST } from "../../utils/builderConfigDisplay";
+import { formatBidAmount, formatBidBoost, formatBoostValue, MAX_BUILDER_BOOST } from "../../utils/builderConfigDisplay";
+
+const boostPresets = [
+  {
+    key: "local",
+    label: "Prefer local",
+    value: "0",
+    hint: "Build locally whenever possible. Builder bids get no weight."
+  },
+  {
+    key: "payment",
+    label: "Highest payment",
+    value: "100",
+    hint: "Bids and local blocks are compared at equal weight, so the higher payment wins."
+  },
+  {
+    key: "builders",
+    label: "Prefer builders",
+    value: MAX_BUILDER_BOOST,
+    hint: "MAX is the protocol’s maximum boost. Builder bids are preferred unless errors or health checks make them unviable."
+  }
+] as const;
+
+const customBoostHint =
+  "Below 100% favors local building, above 100% favors builder bids. This changes selection weight, not the payment you receive.";
+
+/** One always-selected choice for a bid boost: inherit, a named preset, or a custom percentage. */
+function BoostOverrideField({
+  label,
+  input,
+  onChange,
+  inherited,
+  inheritedValue,
+  description,
+  error
+}: {
+  label: string;
+  input: OverrideInput;
+  onChange: (input: OverrideInput) => void;
+  inherited: string;
+  inheritedValue?: string;
+  description: string;
+  error?: string;
+}): JSX.Element {
+  const preset = boostPresets.find(({ value }) => value === input.value);
+  // Typing a preset's number into the custom field must not jump the selection to that preset.
+  const [custom, setCustom] = useState(() => input.enabled && !preset);
+  const selected = !input.enabled ? "inherited" : custom || !preset ? "custom" : preset.key;
+
+  function select(key: string | null): void {
+    if (key === null || key === selected) return;
+    setCustom(key === "custom");
+    if (key === "inherited") return onChange({ enabled: false, value: input.value });
+    const chosen = boostPresets.find((option) => option.key === key);
+    if (chosen) return onChange({ enabled: true, value: chosen.value });
+    onChange({ enabled: true, value: !input.value || input.value === MAX_BUILDER_BOOST ? "100" : input.value });
+  }
+
+  const options = [
+    { key: "inherited", label: inherited, detail: inheritedValue ? `currently ${inheritedValue}` : undefined },
+    ...boostPresets.map(({ key, label, value }) => ({ key, label, detail: formatBoostValue(value) })),
+    {
+      key: "custom",
+      label: "Custom",
+      detail: selected === "custom" ? formatBoostValue(input.value) || "set %" : "set %"
+    }
+  ];
+  return (
+    <Box>
+      <Typography component="span" fontWeight={600} id={`${label}-boost-label`}>
+        {label}
+      </Typography>
+      <ToggleButtonGroup
+        exclusive
+        fullWidth
+        size="small"
+        color="primary"
+        value={selected}
+        onChange={(_, key: string | null) => select(key)}
+        aria-label={label}
+        sx={{ mt: 1, display: "grid", gridTemplateColumns: { xs: "1fr 1fr", sm: "repeat(5, minmax(0, 1fr))" } }}
+      >
+        {options.map((option) => (
+          <ToggleButton key={option.key} value={option.key} sx={{ textTransform: "none", lineHeight: 1.3, py: 0.75 }}>
+            <Stack alignItems="center">
+              <Typography variant="body2" fontWeight={600}>
+                {option.label}
+              </Typography>
+              <Typography variant="caption" sx={{ opacity: 0.8 }}>
+                {option.detail ?? "\u00a0"}
+              </Typography>
+            </Stack>
+          </ToggleButton>
+        ))}
+      </ToggleButtonGroup>
+      {selected === "custom" && (
+        <TextField
+          size="small"
+          sx={{ mt: 1.5, width: { xs: "100%", sm: 240 } }}
+          label={`${label} percentage`}
+          value={input.value}
+          onChange={(event) => onChange({ enabled: true, value: event.target.value })}
+          error={!!error}
+          helperText={error}
+          slotProps={{
+            htmlInput: { inputMode: "numeric" },
+            input: { endAdornment: <InputAdornment position="end">%</InputAdornment> }
+          }}
+        />
+      )}
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+        {selected === "inherited" ? description : selected === "custom" ? customBoostHint : preset?.hint}
+      </Typography>
+    </Box>
+  );
+}
 
 export function NumberOverrideField({
   label,
   input,
   onChange,
   inherited,
+  inheritedValue,
   description,
   unit,
   fallback = "0",
@@ -40,13 +158,26 @@ export function NumberOverrideField({
   input: OverrideInput;
   onChange: (input: OverrideInput) => void;
   inherited: string;
+  /** What inheriting currently resolves to, when known, for example "0 Gwei". */
+  inheritedValue?: string;
   description: string;
   unit?: string;
   fallback?: string;
   error?: string;
   presets?: boolean;
 }): JSX.Element {
-  const maximumBoost = presets && input.value === MAX_BUILDER_BOOST;
+  if (presets)
+    return (
+      <BoostOverrideField
+        label={label}
+        input={input}
+        onChange={onChange}
+        inherited={inherited}
+        inheritedValue={inheritedValue}
+        description={description}
+        error={error}
+      />
+    );
   return (
     <Box>
       <Stack
@@ -61,7 +192,17 @@ export function NumberOverrideField({
         </Typography>
         <FormControlLabel
           sx={{ mr: 0 }}
-          label={<Typography variant="body2">{inherited}</Typography>}
+          label={
+            <Typography variant="body2">
+              {inherited}
+              {inheritedValue && (
+                <Typography component="span" variant="body2" color="text.secondary">
+                  {" "}
+                  (currently {inheritedValue})
+                </Typography>
+              )}
+            </Typography>
+          }
           control={
             <Switch
               size="small"
@@ -77,57 +218,19 @@ export function NumberOverrideField({
           fullWidth
           size="small"
           label={label}
-          value={maximumBoost ? "MAX" : input.value}
+          value={input.value}
           onChange={(event) => onChange({ enabled: true, value: event.target.value })}
           error={!!error}
           helperText={error || description}
           slotProps={{
-            htmlInput: { inputMode: maximumBoost ? undefined : "numeric" },
-            input: {
-              readOnly: maximumBoost,
-              endAdornment: unit && !maximumBoost ? <InputAdornment position="end">{unit}</InputAdornment> : undefined
-            }
+            htmlInput: { inputMode: "numeric" },
+            input: { endAdornment: unit ? <InputAdornment position="end">{unit}</InputAdornment> : undefined }
           }}
         />
       ) : (
         <Typography variant="body2" color="text.secondary">
           {description}
         </Typography>
-      )}
-      {input.enabled && maximumBoost && (
-        <Button size="small" onClick={() => onChange({ enabled: true, value: "100" })} sx={{ textTransform: "none" }}>
-          Enter a custom percentage
-        </Button>
-      )}
-      {presets && (
-        <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mt: 1.5 }}>
-          <Chip
-            size="small"
-            variant={input.enabled && input.value === "0" ? "filled" : "outlined"}
-            color={input.enabled && input.value === "0" ? "primary" : "default"}
-            label="Prefer local"
-            onClick={() => onChange({ enabled: true, value: "0" })}
-          />
-          <Chip
-            size="small"
-            variant={input.enabled && input.value === "100" ? "filled" : "outlined"}
-            color={input.enabled && input.value === "100" ? "primary" : "default"}
-            label="Highest payment"
-            onClick={() => onChange({ enabled: true, value: "100" })}
-          />
-          <Tooltip
-            describeChild
-            title="MAX is the protocol’s maximum boost. Prefer builder bids unless errors or health checks make them unviable."
-          >
-            <Chip
-              size="small"
-              variant={input.enabled && maximumBoost ? "filled" : "outlined"}
-              color={input.enabled && maximumBoost ? "primary" : "default"}
-              label="Prefer builders · MAX"
-              onClick={() => onChange({ enabled: true, value: MAX_BUILDER_BOOST })}
-            />
-          </Tooltip>
-        </Stack>
       )}
     </Box>
   );
@@ -140,7 +243,8 @@ export function BuilderCard({
   onRemove,
   errors,
   globalMinBid,
-  globalBoost
+  globalBoost,
+  clientDefaults = {}
 }: {
   entry: BuilderInput;
   index: number;
@@ -149,6 +253,8 @@ export function BuilderCard({
   errors: BuilderFormErrors;
   globalMinBid: OverrideInput;
   globalBoost: OverrideInput;
+  /** Client values for the global fields, when the client reports them. */
+  clientDefaults?: { minBid?: string; boost?: string };
 }): JSX.Element {
   const prefix = `builders.${entry.id}`;
   const hasErrors = Object.keys(errors).some((key) => key.startsWith(prefix + "."));
@@ -253,6 +359,11 @@ export function BuilderCard({
               input={entry.minBid}
               onChange={(minBid) => onChange({ ...entry, minBid })}
               inherited="Use global"
+              inheritedValue={
+                globalMinBid.enabled
+                  ? formatBidAmount(globalMinBid.value)
+                  : clientDefaults.minBid && formatBidAmount(clientDefaults.minBid)
+              }
               unit="Gwei"
               error={errors[`${prefix}.minBid`]}
               description={`Global: ${globalMinBid.enabled ? formatBidAmount(globalMinBid.value) : "client default"}.`}
@@ -262,6 +373,9 @@ export function BuilderCard({
               input={entry.boost}
               onChange={(boost) => onChange({ ...entry, boost })}
               inherited="Use global"
+              inheritedValue={
+                formatBoostValue(globalBoost.enabled ? globalBoost.value : (clientDefaults.boost ?? "")) || undefined
+              }
               unit="%"
               fallback="100"
               error={errors[`${prefix}.boost`]}

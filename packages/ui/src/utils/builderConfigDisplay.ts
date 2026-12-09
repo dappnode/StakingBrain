@@ -18,6 +18,37 @@ export function formatBidBoost(value: string): string {
   return `${BigInt(value).toLocaleString()}%`;
 }
 
+/** A bid boost as a short value: "MAX" or a percentage. */
+export function formatBoostValue(value: string): string {
+  if (!isUint64(value)) return "";
+  return value === MAX_BUILDER_BOOST ? "MAX" : `${BigInt(value).toLocaleString()}%`;
+}
+
+/**
+ * The value the validator client uses for a global field when Brain sets no override, or undefined when
+ * that cannot be told. The client only reports what it currently applies, so a validator with a saved
+ * override, or whose last save has not been applied, reveals nothing about the default. Validators that
+ * report different values have no single default to show.
+ */
+export function reportedClientDefault(
+  validators: readonly {
+    builderConfig?: BuilderConfig | null;
+    resolved?: BuilderConfig;
+    application?: { status: string };
+  }[],
+  field: "min_bid" | "builder_boost_factor"
+): string | undefined {
+  const values = new Set<string | undefined>(
+    validators.map(({ builderConfig, resolved, application }) =>
+      builderConfig?.[field] === undefined && (!application || application.status === "applied")
+        ? resolved?.[field]
+        : undefined
+    )
+  );
+  const [value] = values;
+  return values.size === 1 && value !== undefined && isUint64(value) ? value : undefined;
+}
+
 export interface BuilderComparisonRow {
   label: string;
   saved: string;

@@ -75,6 +75,49 @@ export function builderConfigToForm(config?: BuilderConfig | null): BuilderConfi
 }
 
 /** Match endpoint spelling without confusing paths, queries or other networks. */
+/** One order-independent spelling per configuration, so equal settings compare equal. */
+function canonicalBuilderConfig(config: BuilderConfig | null | undefined): string {
+  if (config === undefined) return "unmanaged";
+  if (config === null) return "reset";
+  const sorted = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(sorted)
+      : value && typeof value === "object"
+        ? Object.fromEntries(
+            Object.entries(value)
+              .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+              .map(([key, entry]) => [key, sorted(entry)])
+          )
+        : value;
+  const builders = config.builders?.map((entry) =>
+    JSON.stringify(
+      sorted({ ...entry, ...(entry.builder_pubkeys && { builder_pubkeys: [...entry.builder_pubkeys].sort() }) })
+    )
+  );
+  return JSON.stringify(sorted({ ...config, ...(builders && { builders: builders.sort() }) }));
+}
+
+export type SharedBuilderConfig =
+  /** Every validator has the same saved settings: `config` can seed the editor. */
+  | { shared: true; config: BuilderConfig | null | undefined; configured: boolean }
+  /** Saved settings differ: the editor must not show one validator's choices as everyone's. */
+  | { shared: false; variants: number };
+
+/**
+ * Whether a selection of validators shares one saved builder configuration. The order of builders and of
+ * builder public keys does not make two configurations different. Validators that are unmanaged, reset or
+ * saved with an empty configuration all count as their own states, but none of them is "configured".
+ */
+export function sharedBuilderConfig(configs: readonly (BuilderConfig | null | undefined)[]): SharedBuilderConfig {
+  const variants = new Set(configs.map(canonicalBuilderConfig));
+  if (variants.size > 1) return { shared: false, variants: variants.size };
+  const config = configs[0];
+  const configured = Boolean(
+    config && (config.builders?.length || config.min_bid !== undefined || config.builder_boost_factor !== undefined)
+  );
+  return { shared: true, config, configured };
+}
+
 export function matchesRelayPreset(entry: BuilderInput, preset: Pick<BuilderRelayPreset, "url">): boolean {
   try {
     return new URL(entry.url.trim()).href === new URL(preset.url).href;

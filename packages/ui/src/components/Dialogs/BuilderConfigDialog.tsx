@@ -5,6 +5,7 @@ import {
   AccordionDetails,
   AccordionSummary,
   Alert,
+  AlertTitle,
   Box,
   Button,
   Chip,
@@ -36,8 +37,10 @@ import {
   builderFormErrors,
   builderFormToConfig,
   createBuilderInput,
-  BuilderConfigForm
+  BuilderConfigForm,
+  sharedBuilderConfig
 } from "../../utils/builderConfigForm";
+import { formatBidAmount, formatBoostValue, reportedClientDefault } from "../../utils/builderConfigDisplay";
 import { BuilderCard, NumberOverrideField } from "../BuilderConfig/BuilderConfigFields";
 import BuilderConfigSummary from "../BuilderConfig/BuilderConfigSummary";
 import RelayPresetSelector from "../BuilderConfig/RelayPresetSelector";
@@ -51,9 +54,9 @@ export default function BuilderConfigDialog({
   network: Network;
   setOpen: (open: boolean) => void;
 }): JSX.Element {
-  const [form, setForm] = useState(() =>
-    builderConfigToForm(validators.length === 1 ? validators[0].builderConfig : undefined)
-  );
+  // What the selection had saved when the dialog opened. Later saves must not rewrite this notice.
+  const [opened] = useState(() => sharedBuilderConfig(validators.map(({ builderConfig }) => builderConfig)));
+  const [form, setForm] = useState(() => builderConfigToForm(opened.shared ? opened.config : undefined));
   const [details, setDetails] = useState<ValidatorBuilderConfigResponse[]>([]);
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(true);
@@ -66,9 +69,15 @@ export default function BuilderConfigDialog({
   const errors = useMemo(() => (submitted ? builderFormErrors(form) : {}), [form, submitted]);
   const fullScreen = useMediaQuery(useTheme().breakpoints.down("sm"));
   const bulk = validators.length > 1;
+  const everySelected =
+    validators.length === 2 ? "both selected validators" : `all ${validators.length} selected validators`;
   const inheritsBuilderList = (details.length ? details : validators).some(
     ({ builderConfig }) => builderConfig?.builders === undefined
   );
+  const clientDefaults = {
+    minBid: reportedClientDefault(details, "min_bid"),
+    boost: reportedClientDefault(details, "builder_boost_factor")
+  };
   const problems = details.filter(
     (detail) =>
       detail.status === "error" ||
@@ -199,12 +208,27 @@ export default function BuilderConfigDialog({
       <Divider />
       <DialogContent ref={contentRef} sx={{ px: { xs: 2, sm: 3 }, py: 3 }}>
         <Stack spacing={3}>
-          {bulk && (
-            <Alert severity="warning">
-              You’re editing {validators.length} validators together. Saving replaces their builder settings with the
-              choices below. Bid preferences start at client defaults, with no direct builders selected.
-            </Alert>
-          )}
+          {bulk &&
+            (!opened.shared ? (
+              <Alert severity="warning">
+                <AlertTitle>The {validators.length} validators you selected have different builder settings</AlertTitle>
+                Their saved settings don’t match ({opened.variants} different configurations), so no relays are
+                preselected. What you save here replaces the settings of {everySelected}. To see what one validator uses
+                now, select it on its own.
+              </Alert>
+            ) : opened.configured ? (
+              <Alert severity="info">
+                <AlertTitle>The {validators.length} validators you selected use the same builder settings</AlertTitle>
+                Their current settings are shown below. What you save here applies to {everySelected}. Validators you
+                didn’t select are not changed.
+              </Alert>
+            ) : (
+              <Alert severity="info">
+                <AlertTitle>The {validators.length} validators you selected have no builder settings yet</AlertTitle>
+                No relays are preselected. What you save here applies to {everySelected}. Validators you didn’t select
+                are not changed.
+              </Alert>
+            ))}
           <Box component="fieldset" disabled={busy} sx={{ m: 0, p: 0, border: 0, minWidth: 0 }}>
             <Stack spacing={3}>
               <RelayPresetSelector
@@ -263,6 +287,7 @@ export default function BuilderConfigDialog({
                           input={form.minBid}
                           onChange={(minBid) => update({ ...form, minBid })}
                           inherited="Use client default"
+                          inheritedValue={clientDefaults.minBid && formatBidAmount(clientDefaults.minBid)}
                           unit="Gwei"
                           error={errors.minBid}
                           description="The minimum payment to accept. Switch off the default to set your own amount in whole Gwei."
@@ -272,12 +297,15 @@ export default function BuilderConfigDialog({
                           label="Bid boost"
                           input={form.boost}
                           onChange={(boost) => update({ ...form, boost })}
-                          inherited="Use client default"
-                          unit="%"
-                          fallback="100"
+                          inherited="Client default"
+                          inheritedValue={clientDefaults.boost && formatBoostValue(clientDefaults.boost)}
                           error={errors.boost}
                           presets
-                          description="100% gives bids equal weight against local building. 50% counts half a bid’s payment; 150% counts 1.5 times. This changes selection weight, not the payment you receive. Zero prefers local building; MAX prefers builder bids, subject to upstream fallback and health checks."
+                          description={
+                            clientDefaults.boost
+                              ? `Your validator client decides. It reports using ${formatBoostValue(clientDefaults.boost)} for ${bulk ? "the selected validators" : "this validator"} right now.`
+                              : "Your validator client decides how to weigh builder bids against local building."
+                          }
                         />
                       </Stack>
                     </Paper>
@@ -303,6 +331,7 @@ export default function BuilderConfigDialog({
                             errors={errors}
                             globalMinBid={form.minBid}
                             globalBoost={form.boost}
+                            clientDefaults={clientDefaults}
                             onChange={(changed) =>
                               update({
                                 ...form,
