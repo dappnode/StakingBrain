@@ -1,6 +1,6 @@
 # Gloas / ePBS validator configuration
 
-> **Disabled for now.** This feature is switched off with `featureFlags.builderConfig` in `packages/common/src/featureFlags.ts`. While it is off, the UI hides builder settings, the builder RPCs and builder fields in updates are rejected, reload does not apply stored settings, and `BUILDER_IDS` is ignored (its one-time import still runs once the feature is enabled). Settings already saved stay in the database unchanged, and overrides already applied to a validator client by 0.2.0-rc.0 are not removed.
+> **Enabled on Hoodi only.** The feature is offered on the networks listed in `builderConfigNetworks` in `packages/common/src/featureFlags.ts`, currently Hoodi, where Glamsterdam activates at epoch 143616 (2026-12-15 19:12:24 UTC). Brain resolves `featureFlags.builderConfig` from its `NETWORK` at startup and the UI derives the same answer from the network. On every other network the UI hides builder settings, the builder RPCs and builder fields in updates are rejected, reload does not apply stored settings, and `BUILDER_IDS` is ignored (its one-time import still runs once the network is enabled). Settings already saved stay in the database unchanged.
 
 Brain manages configuration. The validator client signs slot-specific proposer
 preferences and builder authorizations and supplies the resolved configuration
@@ -9,7 +9,7 @@ continues to provide signing; Brain does not implement those protocol duties.
 
 ## Specifications checked
 
-Checked upstream branch heads on 2026-10-19 before implementation, pinned to:
+Checked upstream branch heads on 2026-10-19 before implementation, pinned to the commits below. Re-checked against the branch heads on 2026-12-09 (keymanager-APIs `2d8a028`, beacon-APIs `9341b5c`, builder-specs `4dc458e`): nothing Brain depends on changed. Lodestar v2.0.0, Prysm v7.4.0, Lighthouse v8.4.0-rc.1, Teku 26.11.1 and Nimbus v26.11.2 implement the routes; Teku 26.10.3 and earlier do not.
 
 - Keymanager API `master`, [`e5aab3e3ac4b116a2b193000996e4645c8e1bd5f`](https://github.com/ethereum/keymanager-APIs/tree/e5aab3e3ac4b116a2b193000996e4645c8e1bd5f):
   [`apis/builder_config.yaml`](https://github.com/ethereum/keymanager-APIs/blob/e5aab3e3ac4b116a2b193000996e4645c8e1bd5f/apis/builder_config.yaml),
@@ -20,8 +20,7 @@ Checked upstream branch heads on 2026-10-19 before implementation, pinned to:
 - Builder specs `main`, [`5461ba26626e2ac010eff8c4b8ecf2e288a46fc7`](https://github.com/ethereum/builder-specs/blob/5461ba26626e2ac010eff8c4b8ecf2e288a46fc7/specs/gloas/validator.md):
   Gloas honest validator, authorization identity, payment caps and fee recipient.
 
-These are development specifications. The Keymanager README at this revision
-lists no released client version supporting builder configuration. Deployment
+Deployment
 requires a validator client implementing these routes and semantics, a compatible
 Gloas beacon node, and signing support for the new messages in the validator /
 Web3Signer stack. Brain does not infer support from the selected client brand.
@@ -85,8 +84,7 @@ Set a comma-separated list of preset IDs on the `brain` service and restart it:
 BUILDER_IDS=aestus,flashbots,titan
 ```
 
-Brain resolves the IDs using its current `NETWORK`. Hoodi IDs are `aestus`,
-`flashbots`, `nflaig`, `titan`, `ultrasound`, and `pk910`. Spaces and duplicates
+Brain resolves the IDs using its current `NETWORK`. Hoodi IDs are `aestus`, `bombora`, `flashbots`, `nflaig`, `titan`, `ultrasound`, and `pk910`. Spaces and duplicates
 are ignored. Empty lists do nothing; unknown IDs reject the whole import without
 changing settings or stopping normal startup.
 
@@ -107,8 +105,7 @@ anywhere else in the row toggles selection. Row buttons support keyboard selecti
 Presets live in Brain's
 `modules/config/builderRelayPresets.ts` and are served by the read-only
 `getBuilderRelayPresets()` RPC for the active network. The initial Hoodi catalog
-contains Aestus, Flashbots, nflaig, Titan, Ultra Sound, and pk910 from
-[EthStaker's ePBS list](https://ethstaker.org/mev-relay-list), reviewed 2026-10-22.
+contains Aestus, Bombora, Flashbots, nflaig, Titan, Ultra Sound, and pk910 from [EthStaker's ePBS list](https://ethstaker.org/mev-relay-list), reviewed 2026-12-09.
 These are plain ePBS URLs, not legacy MEV-Boost URLs with public keys. Mainnet has
 an independent empty catalog until ePBS endpoints are announced; add them to its
 entry for a future release. Networks never fall back to Hoodi presets. Nothing

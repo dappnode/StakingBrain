@@ -10,7 +10,7 @@ import { getCrons } from "./modules/cron/index.js";
 import { brainConfig } from "./modules/config/index.js";
 import { importBuilderIds } from "./modules/config/importBuilderIds.js";
 import { BeaconStatusStore } from "./modules/beaconStatus/index.js";
-import { featureFlags } from "@stakingbrain/common";
+import { featureFlags, isBuilderConfigNetwork } from "@stakingbrain/common";
 
 logger.info(`Starting brain...`);
 
@@ -35,6 +35,12 @@ const brainDb = new BrainDataBase(brainDbPath);
 await brainDb.initialize(signerApi, validatorApi);
 logger.debug(`Loaded ${Object.keys(brainDb.getData()).length} validators`);
 
+// Builder configuration is offered only where Gloas is scheduled. Resolve it once, before any reader.
+featureFlags.builderConfig = isBuilderConfigNetwork(config.chain.network);
+logger.info(
+  `Builder configuration is ${featureFlags.builderConfig ? "enabled" : "disabled"} on ${config.chain.network}`
+);
+
 // Import builder choices once before cron/API writes can begin.
 if (featureFlags.builderConfig) {
   try {
@@ -52,7 +58,7 @@ if (featureFlags.builderConfig) {
   }
 } else if (process.env.BUILDER_IDS) {
   // Leave the one-time marker unwritten so the import still runs once the feature is enabled.
-  logger.warn("BUILDER_IDS is set but builder configuration is disabled in this version; ignoring it");
+  logger.warn(`BUILDER_IDS is set but builder configuration is not available on ${config.chain.network}; ignoring it`);
 }
 
 // Beacon chain details (index, withdrawal credentials) for listing validators.
