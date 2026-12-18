@@ -3,7 +3,7 @@ import { Network, validateBuilderConfig } from "@stakingbrain/common";
 import { getBuilderRelayPresets } from "../../../../src/modules/config/builderRelayPresets.js";
 
 describe("ePBS relay presets", () => {
-  it("provides the seven Hoodi ePBS endpoints as valid builder entries", () => {
+  it("provides the eight Hoodi ePBS endpoints as valid builder entries", () => {
     const catalog = getBuilderRelayPresets(Network.Hoodi);
     expect(catalog.network).to.equal(Network.Hoodi);
     expect(catalog.sourceUrl).to.equal("https://ethstaker.org/mev-relay-list");
@@ -14,9 +14,10 @@ describe("ePBS relay presets", () => {
       "nflaig",
       "Titan",
       "Ultra Sound",
+      "Zeus",
       "pk910"
     ]);
-    expect(new Set(catalog.relays.map(({ id }) => id)).size).to.equal(7);
+    expect(new Set(catalog.relays.map(({ id }) => id)).size).to.equal(8);
     const config = { builders: catalog.relays.map(({ url }) => ({ url })) };
     validateBuilderConfig(config);
     for (const { url } of config.builders) {
@@ -33,7 +34,7 @@ describe("ePBS relay presets", () => {
     const catalog = getBuilderRelayPresets(Network.Hoodi);
     catalog.relays[0].url = "https://changed.example";
     catalog.relays.pop();
-    expect(getBuilderRelayPresets(Network.Hoodi).relays).to.have.length(7);
+    expect(getBuilderRelayPresets(Network.Hoodi).relays).to.have.length(8);
     expect(getBuilderRelayPresets(Network.Hoodi).relays[0].url).to.equal("https://hoodi.aestus.live");
   });
 });
