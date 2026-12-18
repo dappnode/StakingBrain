@@ -84,7 +84,7 @@ Set a comma-separated list of preset IDs on the `brain` service and restart it:
 BUILDER_IDS=aestus,flashbots,titan
 ```
 
-Brain resolves the IDs using its current `NETWORK`. Hoodi IDs are `aestus`, `bombora`, `flashbots`, `nflaig`, `titan`, `ultrasound`, and `pk910`. Spaces and duplicates
+Brain resolves the IDs using its current `NETWORK`. Hoodi IDs are `aestus`, `bombora`, `flashbots`, `nflaig`, `titan`, `ultrasound`, `zeus`, and `pk910`. Spaces and duplicates
 are ignored. Empty lists do nothing; unknown IDs reject the whole import without
 changing settings or stopping normal startup.
 
@@ -105,7 +105,7 @@ anywhere else in the row toggles selection. Row buttons support keyboard selecti
 Presets live in Brain's
 `modules/config/builderRelayPresets.ts` and are served by the read-only
 `getBuilderRelayPresets()` RPC for the active network. The initial Hoodi catalog
-contains Aestus, Bombora, Flashbots, nflaig, Titan, Ultra Sound, and pk910 from [EthStaker's ePBS list](https://ethstaker.org/mev-relay-list), reviewed 2026-12-09.
+contains Aestus, Bombora, Flashbots, nflaig, Titan, Ultra Sound, Zeus, and pk910 from [EthStaker's ePBS list](https://ethstaker.org/mev-relay-list), reviewed 2026-12-18.
 These are plain ePBS URLs, not legacy MEV-Boost URLs with public keys. Mainnet has
 an independent empty catalog until ePBS endpoints are announced; add them to its
 entry for a future release. Networks never fall back to Hoodi presets. Nothing
