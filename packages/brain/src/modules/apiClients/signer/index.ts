@@ -18,6 +18,9 @@ import { SignerApiError } from "./error.js";
 /** Longer than the UI's RPC timeout: an import already sent should be recorded even if the UI gave up. */
 export const SIGNER_IMPORT_TIMEOUT_MS = 10 * 60 * 1000;
 
+/** A running signer reports its status quickly; a hung one must not hold up its callers for long. */
+export const SIGNER_STATUS_TIMEOUT_MS = 10 * 1000;
+
 /**
  * Key Manager API standard
  * https://ethereum.github.io/keymanager-APIs/
@@ -175,6 +178,7 @@ export class Web3SignerApi extends StandardApi {
 
   /**
    * Checks the Web3Signer server status. Confirms if Web3Signer is connected and running.
+   * Web3Signer answers 503 with the same body when one of its checks is down.
    * @see https://consensys.github.io/web3signer/web3signer-eth2.html#tag/Server-Health-Status/operation/HEALTHCHECK
    */
   public async getStatus(): Promise<Web3signerHealthcheckResponse> {
@@ -182,7 +186,9 @@ export class Web3SignerApi extends StandardApi {
       return await this.request({
         method: "GET",
         endpoint: this.serverStatusEndpoint,
-        headers: this.originHeader
+        headers: this.originHeader,
+        timeout: SIGNER_STATUS_TIMEOUT_MS,
+        acceptedStatusCodes: [503]
       });
     } catch (e) {
       throw new SignerApiError(`Error getting (GET) server status. Is Web3Signer running?: ${e.message}`);

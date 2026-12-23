@@ -13,6 +13,7 @@ import { updateValidators } from "../../../src/modules/apiServers/ui/calls/updat
 import { reloadValidators } from "../../../src/modules/cron/reloadValidators/index.js";
 import type { CustomImportRequest } from "../../../src/modules/apiServers/ui/calls/types.js";
 import logger from "../../../src/modules/logger/index.js";
+import { signerStatus } from "../../helpers/signer.js";
 import {
   CLIENT_OPERATION_MAX_WAIT_MS,
   ValidatorOperationBusyError,
@@ -34,6 +35,7 @@ describe("Key management partial failures", () => {
     directory = fs.mkdtempSync(path.join(os.tmpdir(), "stakingbrain-keys-"));
     brainDb = new BrainDataBase(path.join(directory, "db.json"));
     signerApi = sinon.createStubInstance(Web3SignerApi);
+    signerApi.getStatus.resolves(signerStatus());
     validatorApi = sinon.createStubInstance(ValidatorApi);
     reloadValidatorsCronTask = sinon.createStubInstance(CronJob);
     signerApi.importRemoteKeys.callsFake(async ({ keystores }) => ({

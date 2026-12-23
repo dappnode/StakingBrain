@@ -55,7 +55,8 @@ export class StandardApi {
     body,
     headers = {}, // Default to an empty object
     timeout = RPC_TIMEOUT_MS,
-    signal
+    signal,
+    acceptedStatusCodes = []
   }: {
     method: AllowedMethods;
     endpoint: string;
@@ -64,6 +65,8 @@ export class StandardApi {
     headers?: Record<string, string>;
     timeout?: number;
     signal?: AbortSignal;
+    /** Status codes outside 2xx whose body is still the endpoint's regular answer. */
+    acceptedStatusCodes?: number[];
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
   }): Promise<any> {
     signal?.throwIfAborted();
@@ -134,7 +137,10 @@ export class StandardApi {
           });
 
           res.on("end", () => {
-            if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
+            if (
+              res.statusCode &&
+              ((res.statusCode >= 200 && res.statusCode < 300) || acceptedStatusCodes.includes(res.statusCode))
+            ) {
               if (data.length > 0) {
                 try {
                   if (res.headers["content-type"] && res.headers["content-type"].includes("application/json"))

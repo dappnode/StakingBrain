@@ -35,12 +35,16 @@ export interface Web3signerDeleteResponse {
 
 // healthcheck
 
+export interface Web3signerHealthcheck {
+  id: string;
+  status: string;
+  data?: Record<string, unknown>;
+  checks?: Web3signerHealthcheck[];
+}
+
 export interface Web3signerHealthcheckResponse {
   status: Web3SignerStatus;
-  checks: {
-    id: string;
-    status: string;
-  }[];
+  checks: Web3signerHealthcheck[];
   outcome: string;
 }
 
