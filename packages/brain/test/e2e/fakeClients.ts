@@ -1,6 +1,7 @@
 import express from "express";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import { signerStatus } from "../helpers/signer.js";
 
 /** Minimal in-memory stand-ins for web3signer, a validator client and a beacon node, served over real HTTP. */
 
@@ -36,6 +37,9 @@ export class FakeSigner {
     app.use(express.json({ limit: "64mb" }));
     app.get("/upcheck", (_req, res) => {
       res.type("text/plain").send("OK");
+    });
+    app.get("/healthcheck", (_req, res) => {
+      res.json(signerStatus({ loaded: this.keys.size }));
     });
     app.get("/eth/v1/keystores", (_req, res) => {
       res.json({

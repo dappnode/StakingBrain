@@ -6,6 +6,7 @@ import logger from "../../logger/index.js";
 import { deleteDbPubkeysNotInSigner } from "./deleteDbPubkeysNotInSigner.js";
 import { deleteSignerPubkeysNotInDb } from "./deleteSignerPubkeysNotInDb.js";
 import { deleteValidatorPubkeysNotInDB } from "./deleteValidatorPubkeysNotInDb.js";
+import { isSignerKeyListComplete } from "./isSignerKeyListComplete.js";
 import { logPrefix } from "./logPrefix.js";
 import { takeListRecheck } from "../../validatorList/readState.js";
 import { postValidatorPubkeysFromDb } from "./postValidatorPubkeysFromDb.js";
@@ -20,6 +21,9 @@ import { postValidatorsBuilderConfigsFromDb } from "./postValidatorsBuilderConfi
  * - DELETE from DB pubkeys that are not in signer API
  * - DELETE to validator API pubkeys that are in validator API and not in DB
  * - POST to validator API fee recipients that are in DB and not in validator API
+ *
+ * The DELETE steps are cleanup and run only against a complete signer key list. Keys the signer does list
+ * are always added and configured.
  *
  * Key membership (steps 0-5) is reconciled under one lock; per-key settings are then applied in short
  * locked slices that re-read the database, so user operations never wait for a whole pass.
@@ -74,19 +78,22 @@ async function syncValidatorKeys(
 ): Promise<string[]> {
   // 0. Check signer API upcheck endpoint
   await signerApi.upcheck();
+  const runCleanup = await isSignerKeyListComplete(signerApi);
 
   // 1. GET data
   const dbPubkeys = Object.keys(brainDb.getData());
   const signerPubkeys = (await signerApi.listRemoteKeys()).data.map((keystore) => keystore.validating_pubkey);
 
-  // 2. DELETE from signer API pubkeys that are not in DB. Keys whose deletion fails stay listed, so
-  // the database keeps them and the next pass retries.
-  await continueOnFailure("Deleting signer keys not in the database", () =>
-    deleteSignerPubkeysNotInDb({ signerApi, signerPubkeys, dbPubkeys })
-  );
+  if (runCleanup) {
+    // 2. DELETE from signer API pubkeys that are not in DB. Keys whose deletion fails stay listed, so
+    // the database keeps them and the next pass retries.
+    await continueOnFailure("Deleting signer keys not in the database", () =>
+      deleteSignerPubkeysNotInDb({ signerApi, signerPubkeys, dbPubkeys })
+    );
 
-  // 3. DELETE from DB pubkeys that are not in signer API
-  await deleteDbPubkeysNotInSigner({ brainDb, dbPubkeys, signerPubkeys });
+    // 3. DELETE from DB pubkeys that are not in signer API
+    await deleteDbPubkeysNotInSigner({ brainDb, dbPubkeys, signerPubkeys });
+  }
 
   const signerKeys = new Set(signerPubkeys.map((pubkey) => pubkey.toLowerCase()));
   const data = brainDb.getData();
@@ -109,7 +116,9 @@ async function syncValidatorKeys(
   );
 
   // 5. DELETE to validator API pubkeys that are in validator API and not in DB
-  const validatorPubkeysToRemove = validatorPubkeys.filter((pubkey) => !dbKeys.has(pubkey.toLowerCase()));
+  const validatorPubkeysToRemove = runCleanup
+    ? validatorPubkeys.filter((pubkey) => !dbKeys.has(pubkey.toLowerCase()))
+    : [];
   // Cleanup must not stop desired validators from being configured; failed removals stay listed and
   // are retried next pass.
   await continueOnFailure("Removing obsolete keys from the validator client", () =>
